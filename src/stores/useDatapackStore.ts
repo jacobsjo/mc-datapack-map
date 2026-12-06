@@ -7,6 +7,7 @@ import { updateUrlParam } from "../util.js";
 import { useI18n } from "vue-i18n";
 import { versionMetadata } from "../util/VersionMetadata.js";
 
+import messages from '@intlify/unplugin-vue-i18n/messages'
 
 export const useDatapackStore = defineStore('datapacks', () => {
     const uri = window.location.search.substring(1)
@@ -75,6 +76,22 @@ export const useDatapackStore = defineStore('datapacks', () => {
 
     async function reloadDatapack() {
         registered.value = versionMetadata[settingsStore.mc_version].worldgenEngine.loadFromDatapack(composite_datapack, settingsStore.mc_version);
+
+        const langs = await composite_datapack.getIds(ResourceLocation.LANGUAGE)
+
+        for (const locale of i18n.availableLocales){
+            const minecraft_messages: {[key: string]: string} = {}
+            const minecraft_locale = i18n.t('locale.minecraft_locale', 1, {locale: locale})
+            for (const lang of langs.filter(l => l.path === minecraft_locale)){
+                const json = await composite_datapack.get(ResourceLocation.LANGUAGE, lang) as any
+                for (const key in json){
+                    minecraft_messages[`minecraft.${key}`] = json[key]
+                }
+            }
+
+            i18n.setLocaleMessage(locale, messages?.[locale] ?? {}) 
+            i18n.mergeLocaleMessage(locale, minecraft_messages)
+        }
     }
 
     function addDatapack(datapack: Datapack) {
