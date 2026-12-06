@@ -1,8 +1,9 @@
-import { BiomeSource, BlockPos, ChunkPos, Climate, DensityFunction, Holder, HolderSet, Json, NbtFile, NoiseGeneratorSettings, NoiseParameters, RandomState, Registry, Structure, StructurePlacement, StructureSet, StructureTemplatePool, WorldgenRegistries, WorldgenStructure } from "deepslate"
+import { BiomeSource, Climate, DensityFunction, Holder, HolderSet, Json, NbtFile, NoiseGeneratorSettings, NoiseParameters, RandomState, Registry, Structure, StructurePlacement, StructureSet, StructureTemplatePool, WorldgenRegistries, WorldgenStructure } from "deepslate"
 import { AnonymousDatapack, Identifier, ResourceLocation } from "mc-datapack-loader"
-import { getCustomDensityFunction, SpawnTargetAlgorithm, versionMetadata } from "../util"
+import { BlockPos, ChunkPos, getCustomDensityFunction, SpawnTargetAlgorithm, versionMetadata } from "../util"
 import { BiomeColors } from "../util/BiomeColors"
 import { StructureIcons } from "../util/StructureIcons"
+import { WorldgenEngine } from "./WorldgenEngine"
 
 type RegisryMessage = {[key: string]: {[key: string]: unknown}}
 
@@ -13,13 +14,11 @@ type Message = {
     structureIcons?: unknown
 }
 
-export class WorldgenEngine263 {
+export class WorldgenEngine263 implements WorldgenEngine {
     #DIMENSION_REGISTRY = new Registry<any>(Identifier.create("dimension"), (obj) => obj)
     #WORLD_PRESET_REGISTRY = new Registry<any>(Identifier.create("worldgen/world_preset"), (obj) => obj)
     #DIMENSION_TYPE_REGISTRY = new Registry<any>(Identifier.create("dimension_type"), (obj) => obj)
     #MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST_REGISTRY = new Registry<any>(Identifier.create("worldgen/multi_noise_biome_source_parameter_list"), (obj) => obj)
-
-    private static INSTANCE = new WorldgenEngine()
 
     private loadedDimensions = new Map<string, WorldgenEngine.Dimension>()
     #biomeColor: BiomeColors | undefined
@@ -27,10 +26,6 @@ export class WorldgenEngine263 {
     #hiddenStructures = new Set<string>()
     #message: Message | undefined
     #mc_version: string | undefined
-
-    public static getInstance() {
-        return this.INSTANCE
-    }
 
     public clearDimensions(): void {
         this.loadedDimensions.clear()
@@ -48,13 +43,43 @@ export class WorldgenEngine263 {
         return WorldgenStructure.REGISTRY.keys().filter(s => !this.#hiddenStructures.has(s.toString()))
     }
 
-    public getStructureSets(): Identifier[] {
+    public getStructureSets(structures?: Identifier[]): Identifier[] {
         return StructureSet.REGISTRY.keys()
     }
 
-    public getStructureSet(id: Identifier): StructureSet | undefined {
-        return StructureSet.REGISTRY.get(id)
+    public getStructureSetsForStructures(structures: Set<string>): {sets: Identifier[], unsupported_sets: Identifier[]} {
+        console.info(structures)
+        const sets: Identifier[] = []
+        const unsupported_sets: Identifier[] = []
+        for (const id of StructureSet.REGISTRY.keys()){
+            const set = StructureSet.REGISTRY.get(id)
+            if (!set) continue
+
+            var set_needed = false
+            var set_unsupported = false
+
+            for (const entry of set?.structures){
+                const structure_id = entry.structure.key()
+                if (structure_id && structures.has(structure_id.toString())){
+                    set_needed = true
+                }
+                if (this.isUnsupporedStructure(entry.structure.value())){
+                    set_unsupported = true
+                }
+            }
+
+            if (set_needed){
+                if (set_unsupported){
+                    unsupported_sets.push(id)
+                } else {
+                    sets.push(id)
+                }
+            }
+        }
+
+        return {sets, unsupported_sets}
     }
+
 
     public getStructureTag(id: Identifier): HolderSet<WorldgenStructure> | undefined {
         return WorldgenStructure.REGISTRY.getTagRegistry().get(id)
@@ -418,26 +443,5 @@ export class WorldgenEngine263 {
                 }
             }
         }        
-    }
-}
-
-export namespace WorldgenEngine {
-    export interface Dimension {
-        getBiome(x: number, y: number, z: number): Identifier
-        getSurface(x: number, y: number, z: number): number | undefined
-        getTerrain(x: number, y: number, z: number): number | undefined
-        hasSurface(): boolean
-        hasTerrain(): boolean
-        getLevelHeight(): {minY: number, height: number}
-        getSeaLevel(): number
-        getStructureSet(id: Identifier): WorldgenEngine.StructureSet | undefined
-        getSpawnPoint(): [number, number]
-    }
-
-    export interface StructureSet {
-        prepare(): void
-        getPotentialStructureChunks(minChunkX: number, minChunkZ: number, maxChunkX: number, maxChunkZ: number): ChunkPos[]
-        getStructureInChunk(chunkX: number, chunkZ: number): {id: Identifier, pos: BlockPos} | undefined
-        getMinZoom(): number
     }
 }

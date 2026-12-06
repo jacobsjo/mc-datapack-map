@@ -1,5 +1,5 @@
-import { AnonymousDatapack, Identifier, ResourceLocation } from "mc-datapack-loader"
-import { getCustomDensityFunction, SpawnTargetAlgorithm, versionMetadata } from "../util"
+import { AnonymousDatapack, Identifier } from "mc-datapack-loader"
+import { BlockPos, ChunkPos } from "../util"
 import { BiomeColors } from "../util/BiomeColors"
 import { StructureIcons } from "../util/StructureIcons"
 import { WorldgenEngine262 } from "./WorldgenEngine262"
@@ -21,6 +21,7 @@ export interface WorldgenEngine {
     getBiomes(): Identifier[]
     getVisibleStructures(): Identifier[] 
     getStructureSets(): Identifier[]
+    getStructureSetsForStructures(structures: Set<string>): {sets: Identifier[], unsupported_sets: Identifier[]}
     loadFromDatapack(datapack: AnonymousDatapack, mc_version: string): Promise<void>
     loadFromMessage(message: any): void
     getMessage(): any

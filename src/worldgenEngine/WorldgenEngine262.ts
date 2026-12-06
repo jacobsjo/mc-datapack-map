@@ -1,6 +1,6 @@
-import { BiomeSource, BlockPos, ChunkPos, Climate, DensityFunction, Holder, HolderSet, Json, NbtFile, NoiseGeneratorSettings, NoiseParameters, RandomState, Registry, Structure, StructurePlacement, StructureSet, StructureTemplatePool, WorldgenRegistries, WorldgenStructure } from "deepslate"
+import { BiomeSource, Climate, DensityFunction, Holder, HolderSet, Json, NbtFile, NoiseGeneratorSettings, NoiseParameters, RandomState, Registry, Structure, StructurePlacement, StructureSet, StructureTemplatePool, WorldgenRegistries, WorldgenStructure } from "deepslate"
 import { AnonymousDatapack, Identifier, ResourceLocation } from "mc-datapack-loader"
-import { getCustomDensityFunction, SpawnTargetAlgorithm, versionMetadata } from "../util"
+import { BlockPos, ChunkPos, getCustomDensityFunction, SpawnTargetAlgorithm, versionMetadata } from "../util"
 import { BiomeColors } from "../util/BiomeColors"
 import { StructureIcons } from "../util/StructureIcons"
 import { WorldgenEngine } from "./WorldgenEngine"
@@ -43,13 +43,43 @@ export class WorldgenEngine262 implements WorldgenEngine {
         return WorldgenStructure.REGISTRY.keys().filter(s => !this.#hiddenStructures.has(s.toString()))
     }
 
-    public getStructureSets(): Identifier[] {
+    public getStructureSets(structures?: Identifier[]): Identifier[] {
         return StructureSet.REGISTRY.keys()
     }
 
-    public getStructureSet(id: Identifier): WorldgenEngine.StructureSet | undefined {
-        return StructureSet.REGISTRY.get(id)
+    public getStructureSetsForStructures(structures: Set<string>): {sets: Identifier[], unsupported_sets: Identifier[]} {
+        console.info(structures)
+        const sets: Identifier[] = []
+        const unsupported_sets: Identifier[] = []
+        for (const id of StructureSet.REGISTRY.keys()){
+            const set = StructureSet.REGISTRY.get(id)
+            if (!set) continue
+
+            var set_needed = false
+            var set_unsupported = false
+
+            for (const entry of set?.structures){
+                const structure_id = entry.structure.key()
+                if (structure_id && structures.has(structure_id.toString())){
+                    set_needed = true
+                }
+                if (this.isUnsupporedStructure(entry.structure.value())){
+                    set_unsupported = true
+                }
+            }
+
+            if (set_needed){
+                if (set_unsupported){
+                    unsupported_sets.push(id)
+                } else {
+                    sets.push(id)
+                }
+            }
+        }
+
+        return {sets, unsupported_sets}
     }
+
 
     public getStructureTag(id: Identifier): HolderSet<WorldgenStructure> | undefined {
         return WorldgenStructure.REGISTRY.getTagRegistry().get(id)

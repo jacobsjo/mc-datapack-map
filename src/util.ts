@@ -1,5 +1,8 @@
 import { Identifier, PackFormat, ResourceLocation } from "mc-datapack-loader"
-import { WorldgenEngine } from "./worldgenEngine/WorldgenEngine263.js"
+import { WorldgenEngine } from "./worldgenEngine/WorldgenEngine.js"
+
+export declare type BlockPos = [number, number, number];
+export declare type ChunkPos = [number, number];
 
 export enum SpawnTargetAlgorithm {
 	LEGACY_ZERO_BIASED,
