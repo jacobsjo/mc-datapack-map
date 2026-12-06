@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeMount, ref } from 'vue';
 import { useSettingsStore } from '../../stores/useSettingsStore.js';
-import { versionMetadata } from '../../util.js';
+import { versionMetadata } from '../../util/VersionMetadata.js';
 import ModrinthEntry from './ModrinthEntry.vue';
 import Faq from '../Faq.vue';
 import { useDatapackStore } from '../../stores/useDatapackStore.js';

@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Identifier, XoroshiroRandom } from 'deepslate';
+import { XoroshiroRandom } from 'deepslate-26.3';  // OK usage
 import { ref } from 'vue';
 import { useDatapackStore } from '../stores/useDatapackStore';
 import { useSettingsStore } from '../stores/useSettingsStore';
-import { parseSeed, versionMetadata } from '../util'
+import { parseSeed } from '../util'
 import { useI18n } from 'vue-i18n';
+import { versionMetadata } from '../util/VersionMetadata';
 
 const i18n = useI18n()
 

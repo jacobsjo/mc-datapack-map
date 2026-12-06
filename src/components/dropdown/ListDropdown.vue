@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import Dropdown from './Dropdown.vue';
-import { Identifier } from 'deepslate';
+import { Identifier } from 'mc-datapack-loader';
 import ListDropdownGroup from './ListDropdownGroup.vue';
 import { useSettingsStore } from '../../stores/useSettingsStore';
 import { useI18n } from 'vue-i18n';
@@ -13,8 +13,8 @@ const props = defineProps({
         tags: Object,
         entries: Object,
         selected: Object,
-        icons: Function,
-        colors: Function
+        icons: Object,
+        colors: Object
 })
 
 const i18n = useI18n()

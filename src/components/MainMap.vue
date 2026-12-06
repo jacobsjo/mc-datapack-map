@@ -1,20 +1,23 @@
 <script setup lang="ts">
 import "leaflet/dist/leaflet.css";
-import L, { control } from "leaflet";
+import L from "leaflet";
 import { BiomeLayer } from "../MapLayers/BiomeLayer";
 import { Graticule } from "../MapLayers/Graticule";
-import { onMounted, ref, watch, watchEffect } from 'vue';
+import { onMounted, ref, watch } from 'vue';
 import BiomeTooltip from './BiomeTooltip.vue';
-import { BlockPos, Chunk, ChunkPos, DensityFunction, Identifier, RandomState, Structure, StructurePlacement, StructureSet, WorldgenStructure } from 'deepslate';
+import {
+    BlockPos,
+    ChunkPos,
+} from '../util/types';
 import YSlider from './YSlider.vue';
 import { useSearchStore } from '../stores/useBiomeSearchStore';
 import { useSettingsStore } from '../stores/useSettingsStore';
 import { useLoadedDimensionStore } from '../stores/useLoadedDimensionStore'
-import { CachedBiomeSource } from '../util/CachedBiomeSource';
 import MapButton from './MapButton.vue';
-import { SpawnTarget } from '../util/SpawnTarget';
 import { useI18n } from 'vue-i18n';
-import { versionMetadata } from "../util";
+import { Identifier } from "mc-datapack-loader";
+import { WorldgenEngine } from "../worldgenEngine/WorldgenEngine";
+import { versionMetadata } from "../util/VersionMetadata";
 
 const searchStore = useSearchStore()
 const settingsStore = useSettingsStore()
@@ -27,7 +30,7 @@ let graticule: Graticule
 const tooltip_left = ref(0)
 const tooltip_top = ref(0)
 const tooltip_biome = ref(Identifier.create("void"))
-const tooltip_position = ref(BlockPos.ZERO)
+const tooltip_position = ref([0,0,0])
 const show_tooltip = ref(false)
 const show_info = ref(false)
 
@@ -97,13 +100,12 @@ onMounted(() => {
     markers = L.layerGroup().addTo(map)
 
     map.addEventListener("mousemove", (evt: L.LeafletMouseEvent) => {
-        //        await datapackStore.registered
         tooltip_left.value = evt.originalEvent.pageX-4
         tooltip_top.value = evt.originalEvent.pageY-4
 
         const pos = getPosition(map, evt.latlng)
 
-        const biome = loadedDimensionStore.getBiomeSource()?.getBiome(pos[0] >> 2, pos[1] >> 2, pos[2] >> 2, loadedDimensionStore.sampler) ?? Identifier.create("plains")
+        const biome = loadedDimensionStore.loaded_dimension.getBiome(pos[0] >> 2, pos[1] >> 2, pos[2] >> 2)
 
         tooltip_biome.value = biome
         tooltip_position.value = pos
@@ -147,10 +149,10 @@ function getPosition(map: L.Map, latlng: L.LatLng) {
     const pos = crs.project(latlng)
     pos.y *= -1
 
-    const surface = (loadedDimensionStore.surface_density_function)?.compute(DensityFunction.context((pos.x >> 2) << 2, y.value, (pos.y >> 2) << 2)) ?? Number.POSITIVE_INFINITY
+    const surface = (loadedDimensionStore.loaded_dimension.getSurface((pos.x >> 2) << 2, y.value, (pos.y >> 2) << 2)) ?? Number.POSITIVE_INFINITY
 
     const pos_y: number = project_down.value ? Math.min(surface, y.value) : y.value
-    return BlockPos.create(pos.x, pos_y, pos.y)
+    return [pos.x, pos_y, pos.y]
 }
 
 function isInBounds(pos: ChunkPos, min: ChunkPos, max: ChunkPos) {
@@ -159,22 +161,14 @@ function isInBounds(pos: ChunkPos, min: ChunkPos, max: ChunkPos) {
 
 
 function updateMarkers() {
-    const biomeSource = loadedDimensionStore.getBiomeSource()
-    if (biomeSource === undefined) {
-        return
-    }
-
-    const cachedBiomeSource = new CachedBiomeSource(biomeSource)
-    const context = new WorldgenStructure.GenerationContext(settingsStore.seed, cachedBiomeSource, loadedDimensionStore.noise_generator_settings, loadedDimensionStore.loaded_dimension.level_height ?? {minY: 0, height: 256})
-
     const bounds = map.getBounds()
 
     const crs = map.options.crs!
     const minPos = crs.project(bounds.getNorthWest())
     const maxPos = crs.project(bounds.getSouthEast())
 
-    const minChunk = ChunkPos.create(minPos.x >> 4, -minPos.y >> 4)
-    const maxChunk = ChunkPos.create(maxPos.x >> 4, -maxPos.y >> 4)
+    const minChunk = [minPos.x >> 4, -minPos.y >> 4] as ChunkPos
+    const maxChunk = [maxPos.x >> 4, -maxPos.y >> 4] as ChunkPos
 
     var _needs_zoom = false
 
@@ -183,21 +177,15 @@ function updateMarkers() {
     const scheduler = ('scheduler' in window) ? ((task: () => void) => (window as any).scheduler.postTask(task, {priority: "background"})) : ((task: () => void) => setTimeout(task, 1))
 
     for (const id of searchStore.structure_sets.sets) {
-        const set = StructureSet.REGISTRY.get(id)
+        const set = loadedDimensionStore.loaded_dimension.getStructureSet(id)
         if (!set) continue
 
-        var minZoom = 2
+        var minZoom = set.getMinZoom()
 
-        if (set.placement instanceof StructurePlacement.ConcentricRingsStructurePlacement){
-            set.placement.prepare(biomeSource, loadedDimensionStore.sampler, settingsStore.seed)
-            minZoom = -2
-        } else if (set.placement instanceof StructurePlacement.RandomSpreadStructurePlacement) {
-            const chunkFrequency = (set.placement.frequency) / (set.placement.spacing * set.placement.spacing)
-            minZoom = -Math.log2(1/(chunkFrequency * 128))
-        }
+        set.prepare()
 
         if (map.getZoom() >= minZoom){
-            const chunks: ChunkPos[] = set.placement.getPotentialStructureChunks(settingsStore.seed, minChunk[0], minChunk[1], maxChunk[0], maxChunk[1])
+            const chunks: ChunkPos[] = set.getPotentialStructureChunks(minChunk[0], minChunk[1], maxChunk[0], maxChunk[1])
 
             for (const chunk of chunks) {
                 const storage_id = `${id.toString()} ${chunk[0]},${chunk[1]}`
@@ -214,8 +202,7 @@ function updateMarkers() {
                         scheduler(() => {
                             if (marker_map.get(storage_id) !== m) return
 
-                            cachedBiomeSource.setupCache(chunk[0] << 2, chunk[1] << 2)
-                            const structure = set.getStructureInChunk(chunk[0], chunk[1], context)
+                            const structure = set.getStructureInChunk(chunk[0], chunk[1])
 
                             const marker = structure && searchStore.structures.has(structure.id.toString()) ? getMarker(structure.id, structure.pos) : undefined
                             m.structure = structure
@@ -257,7 +244,7 @@ function getMarker(structureId: Identifier, pos: BlockPos) {
     const popup = L.popup().setContent(() => `${settingsStore.getLocalizedName("structure", structureId, false)}<br />${i18n.t("map.coords.xyz", {x: pos[0], y: pos[1], z: pos[2]})}`)
     const marker = L.marker(crs.unproject(mapPos))
     marker.bindPopup(popup).addTo(markers)
-    const iconUrl = loadedDimensionStore.getIcon(structureId)
+    const iconUrl = versionMetadata[settingsStore.mc_version].worldgenEngine.structureIcons.get(structureId)
     marker.setIcon(L.icon({
         iconUrl: iconUrl,
         iconSize: [32, 32],
@@ -273,8 +260,7 @@ function getMarker(structureId: Identifier, pos: BlockPos) {
 function updateSpawnMarker(){
     if (settingsStore.dimension.toString() === "minecraft:overworld"){
         const crs = map.options.crs!
-        const spawnTarget = SpawnTarget.fromJson(loadedDimensionStore.loaded_dimension.noise_settings_json?.spawn_target, versionMetadata[settingsStore.mc_version].spawnAlgorithm)
-        const spawn = spawnTarget.getSpawnPoint(loadedDimensionStore.sampler)
+        const spawn = loadedDimensionStore.loaded_dimension.getSpawnPoint()
         const pos = new L.Point(spawn[0] + 7, - spawn[1] - 7)
         spawnMarker.setLatLng(crs.unproject(pos))
         spawnMarker.bindPopup(L.popup().setContent(() => `${i18n.t("map.tooltip.spawn")}<br />${i18n.t("map.coords.xz", {x: spawn[0] + 7, z: spawn[1] + 7})}`))
@@ -282,10 +268,10 @@ function updateSpawnMarker(){
     } else {
         spawnMarker.removeFrom(map)
     }
-
 }
 
-loadedDimensionStore.$subscribe((mutation, state) => {
+watch(() => loadedDimensionStore.loaded_dimension, async () => {
+    console.log("update makerers")
     for (const marker of marker_map.values()){
         marker.marker?.remove()
     }
@@ -293,9 +279,9 @@ loadedDimensionStore.$subscribe((mutation, state) => {
     updateMarkers()
     updateSpawnMarker()
 
-    const level_height = loadedDimensionStore.loaded_dimension.level_height
+    const level_height = loadedDimensionStore.loaded_dimension.getLevelHeight()
     if (level_height){
-        if (project_down.value && loadedDimensionStore.surface_density_function !== undefined){
+        if (project_down.value && loadedDimensionStore.loaded_dimension.hasSurface()){
             y.value = level_height.minY + level_height.height || y.value
         } else {
             y.value = Math.max(Math.min(y.value, level_height.minY + level_height.height), level_height.minY)
@@ -317,9 +303,9 @@ watch(searchStore.structures, () => {
             <Suspense>
                 <YSlider class="slider" v-model:y="y" />
             </Suspense>
-            <MapButton icon="fa-arrows-down-to-line" :disabled="loadedDimensionStore.surface_density_function === undefined" v-model="project_down" :title="i18n.t('map.setting.project')" />
-            <MapButton icon="fa-mountain-sun" :disabled="(!project_down || loadedDimensionStore.surface_density_function === undefined) && ! loadedDimensionStore.terrain_density_function" v-model="do_hillshade"  :title="i18n.t('map.setting.hillshade')" />
-            <MapButton icon="fa-water" :disabled="loadedDimensionStore.surface_density_function === undefined" v-model="show_sealevel" :title="i18n.t('map.setting.sealevel')" />
+            <MapButton icon="fa-arrows-down-to-line" :disabled="!loadedDimensionStore.loaded_dimension.hasSurface()" v-model="project_down" :title="i18n.t('map.setting.project')" />
+            <MapButton icon="fa-mountain-sun" :disabled="(!project_down || !loadedDimensionStore.loaded_dimension.hasSurface()) && !loadedDimensionStore.loaded_dimension.hasTerrain()" v-model="do_hillshade"  :title="i18n.t('map.setting.hillshade')" />
+            <MapButton icon="fa-water" :disabled="loadedDimensionStore.loaded_dimension.hasSurface()" v-model="show_sealevel" :title="i18n.t('map.setting.sealevel')" />
             <MapButton icon="fa-table-cells" v-model="show_graticule" :title="i18n.t('map.setting.graticule')" />
         </div>
     </div>

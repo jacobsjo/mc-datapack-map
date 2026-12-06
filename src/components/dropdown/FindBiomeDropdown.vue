@@ -1,16 +1,16 @@
 
 <script setup lang="ts">
-import { reactive } from 'vue';
 import { useSearchStore } from '../../stores/useBiomeSearchStore'
-import { Identifier, WorldgenRegistries } from 'deepslate';
 import ListDropdown from './ListDropdown.vue';
-import { useLoadedDimensionStore } from '../../stores/useLoadedDimensionStore';
 import { useI18n } from 'vue-i18n';
+import { Identifier } from 'mc-datapack-loader';
+import { versionMetadata } from '../../util/VersionMetadata';
+import { useSettingsStore } from '../../stores/useSettingsStore';
 
 const i18n = useI18n()
 
 const searchStore = useSearchStore()
-const loadedDimensionStore = useLoadedDimensionStore()
+const settingsStore = useSettingsStore()
 
 function toggleBiome(biome: Identifier){
     if (searchStore.biomes.has(biome.toString())){
@@ -29,16 +29,18 @@ function disableGroup(group: string){
     searchStore.$patch({disabled: false})
 }
 
-function getColorString(biome: Identifier){
-    const color = loadedDimensionStore.getBiomeColor(biome.toString())
-    return `rgb(${color.r}, ${color.g}, ${color.b})`
-}
-
 </script>
 
 
 <template>
-    <ListDropdown :type="'biome'" :placeholder="i18n.t('dropdown.search_biome.placeholder')" :entries="WorldgenRegistries.BIOME.keys()" :selected="searchStore.biomes" :colors="getColorString" @toggle="toggleBiome" @disableGroup="disableGroup" />
+    <ListDropdown
+        :type="'biome'"
+        :placeholder="i18n.t('dropdown.search_biome.placeholder')"
+        :entries="versionMetadata[settingsStore.mc_version].worldgenEngine.getBiomes()"
+        :selected="searchStore.biomes"
+        :colors="versionMetadata[settingsStore.mc_version].worldgenEngine.biomeColors"
+        @toggle="toggleBiome"
+        @disableGroup="disableGroup" />
 </template>
 
 <style scoped>

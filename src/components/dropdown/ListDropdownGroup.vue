@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from '@vue/reactivity';
-import { Identifier } from 'deepslate';
 import { ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useSettingsStore } from '../../stores/useSettingsStore';
@@ -12,8 +11,8 @@ const props = defineProps({
         type: String,
         entries: Object,
         selected: Object,
-        icons: Function,
-        colors: Function,
+        icons: Object,
+        colors: Object,
         group_name: String
 })
 

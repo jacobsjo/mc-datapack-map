@@ -3,7 +3,7 @@ import { Datapack, PackMcmeta } from 'mc-datapack-loader';
 import { TextComponent } from '../util/TextComponent';
 import MinecraftText from './MinecraftText.vue';
 import { useSettingsStore } from '../stores/useSettingsStore';
-import { versionMetadata } from '../util';
+import { versionMetadata } from '../util/VersionMetadata';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 

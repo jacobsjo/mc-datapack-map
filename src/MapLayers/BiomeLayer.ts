@@ -1,14 +1,15 @@
 import * as L from "leaflet"
 //import { last, range, takeWhile } from "lodash";
-import { Climate } from "deepslate";
-import { calculateHillshade, getCustomDensityFunction, hashCode } from "../util.js";
+import { calculateHillshade } from "../util.js";
 import MultiNoiseCalculator from "../webworker/MultiNoiseCalculator?worker"
 import { useSearchStore } from "../stores/useBiomeSearchStore.js";
 import { useLoadedDimensionStore } from "../stores/useLoadedDimensionStore.js";
 import { useSettingsStore } from "../stores/useSettingsStore.js";
+import { Ref, watch } from "vue";
+import { Identifier } from "mc-datapack-loader";
+import { WorldgenEngine } from "../worldgenEngine/WorldgenEngine.js";
 import { useDatapackStore } from "../stores/useDatapackStore.js";
-import { Ref, toRaw, watch } from "vue";
-import { ResourceLocation } from "mc-datapack-loader";
+import { versionMetadata } from "../util/VersionMetadata.js";
 
 const WORKER_COUNT = 4
 
@@ -36,8 +37,8 @@ export class BiomeLayer extends L.GridLayer {
 
 	private workers: Worker[] = []
 
-	private datapackStore = useDatapackStore()
 	private loadedDimensionStore = useLoadedDimensionStore()
+	private datapackStore = useDatapackStore()
 	private searchStore = useSearchStore()
 	private settingsStore = useSettingsStore()
 
@@ -53,16 +54,14 @@ export class BiomeLayer extends L.GridLayer {
 
 		this.createWorkers()
 		this.datapackLoader = this.updateWorkers({
-			dimension: true,
-			registires: true,
-			settings: true,
-		}),
+			worldgenEngine: true
+		})
 
-			this.waveImage = new Promise((resolve) => {
-				const waveImage = new Image()
-				waveImage.onload = () => resolve(waveImage)
-				waveImage.src = "images/wave.png"
-			})
+		this.waveImage = new Promise((resolve) => {
+			const waveImage = new Image()
+			waveImage.onload = () => resolve(waveImage)
+			waveImage.src = "images/wave.png"
+		})
 
 
 		watch([this.searchStore.biomes, () => this.searchStore.disabled], ([biomes, disabled], [oldBiomes, oldDisabled]) => {
@@ -79,28 +78,27 @@ export class BiomeLayer extends L.GridLayer {
 			this.rerender()
 		})
 
-		watch(this.project_down, () => {
+		const updateSettings = () => {
 			this.updateWorkers({
-				settings: true
 			})
 			this.redraw()
-		})
+		}
 
-		watch(this.y, () => {
-			this.updateWorkers({
-				settings: true
-			})
-			this.redraw()
-		})
+		watch(this.project_down, updateSettings)
+		watch(this.y, updateSettings)
+		watch(() => this.settingsStore.world_preset, updateSettings)
+		watch(() => this.settingsStore.dimension, updateSettings)
+		watch(() => this.settingsStore.seed, updateSettings)
 
 		this.loadedDimensionStore.$subscribe(async (mutation, state) => {
+		    console.info("update layer")
 			await this.updateWorkers({
-				settings: true,
-				dimension: true,
-				registires: true
+				worldgenEngine: true
 			})
 			this.redraw()
 		})
+
+		this.datapackStore
 
 	}
 
@@ -119,7 +117,7 @@ export class BiomeLayer extends L.GridLayer {
 		const project_down = this.project_down.value
 		const do_hillshade = this.do_hillshade.value
 		const show_sealevel = this.show_sealevel.value
-		const getBiomeColor = this.loadedDimensionStore.getBiomeColor
+		const biomeColors = versionMetadata[this.settingsStore.mc_version].worldgenEngine.biomeColors
 
 		for (let x = 0; x < this.tileSize * this.calcResolution; x++) {
 			for (let z = 0; z < this.tileSize * this.calcResolution; z++) {
@@ -146,13 +144,13 @@ export class BiomeLayer extends L.GridLayer {
 					)
 				}
 
-				let biomeColor = getBiomeColor(biome)
+				let biomeColor = biomeColors.get(Identifier.parse(biome))
 				tile.ctx.fillStyle = `rgb(${biomeColor.r * hillshade}, ${biomeColor.g * hillshade}, ${biomeColor.b * hillshade})`
 
 				tile.ctx.fillRect(x / this.calcResolution, z / this.calcResolution, 1 / this.calcResolution, 1 / this.calcResolution)
 
 				if (show_sealevel && !belowSurface) {
-					if (y < this.loadedDimensionStore.noise_generator_settings.seaLevel - 2) {
+					if (y < this.loadedDimensionStore.loaded_dimension.getSeaLevel() - 2) {
 						tile.ctx.drawImage(waveImage, x / this.calcResolution % 16, z / this.calcResolution % 16, 4, 4, x / this.calcResolution, z / this.calcResolution, 4, 4)
 					}
 				}
@@ -201,39 +199,24 @@ export class BiomeLayer extends L.GridLayer {
 	}
 
 	async updateWorkers(do_update: {
-		registires?: boolean,
-		dimension?: boolean,
-		settings?: boolean,
+		worldgenEngine?: boolean
 	}) {
 		this.generationVersion++
-		const update: any = { generationVersion: this.generationVersion }
+		const message: {mc_version?: any, worldgenEngine?: any, settings: any} = {settings: {}}
 
-		if (do_update.registires) {
-			update.densityFunctions = {}
-			for (const id of await this.datapackStore.composite_datapack.getIds(ResourceLocation.WORLDGEN_DENSITY_FUNCTION)) {
-				update.densityFunctions[id.toString()] = await this.datapackStore.composite_datapack.get(ResourceLocation.WORLDGEN_DENSITY_FUNCTION, id)
-			}
-
-			update.noises = {}
-			for (const id of await this.datapackStore.composite_datapack.getIds(ResourceLocation.WORLDGEN_NOISE)) {
-				update.noises[id.toString()] = await this.datapackStore.composite_datapack.get(ResourceLocation.WORLDGEN_NOISE, id)
-			}
+		if (do_update.worldgenEngine) {
+			message.mc_version = this.settingsStore.mc_version
+			message.worldgenEngine = versionMetadata[this.settingsStore.mc_version].worldgenEngine.getMessage()
 		}
 
-		if (do_update.dimension) {
-			update.biomeSourceJson = toRaw(this.loadedDimensionStore.loaded_dimension.biome_source_json)
-			update.noiseGeneratorSettingsJson = toRaw(this.loadedDimensionStore.loaded_dimension.noise_settings_json)
-			update.surfaceDensityFunctionId = getCustomDensityFunction("snowcapped_surface", this.loadedDimensionStore.loaded_dimension.noise_settings_id!, this.settingsStore.dimension)?.toString() ?? "<none>"
-			update.terrainDensityFunctionId = getCustomDensityFunction("map_simple_terrain", this.loadedDimensionStore.loaded_dimension.noise_settings_id!, this.settingsStore.dimension)?.toString() ?? "<none>"
-		}
+		message.settings.generationVersion = this.generationVersion
+		message.settings.presetId = this.settingsStore.world_preset.toString()
+		message.settings.dimensionId = this.settingsStore.dimension.toString()
+		message.settings.seed = this.settingsStore.seed
+		message.settings.y = this.y.value
+		message.settings.project_down = this.project_down.value
 
-		if (do_update.settings) {
-			update.seed = this.settingsStore.seed
-			update.y = this.y.value
-			update.project_down = this.project_down.value
-		}
-
-		this.workers.forEach(w => w.postMessage({ update }))
+		this.workers.forEach(w => w.postMessage(message))
 	}
 
 	generateTile(key: string, coords: L.Coords, worker_id: number) {

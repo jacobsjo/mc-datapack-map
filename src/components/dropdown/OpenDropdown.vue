@@ -8,7 +8,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRecentStore, StoredDatapack } from '../../stores/useRecentStore';
 import { useI18n } from 'vue-i18n';
 import { useSettingsStore } from '../../stores/useSettingsStore';
-import { versionMetadata } from '../../util';
+import { versionMetadata } from '../../util/VersionMetadata';
 import { EventTracker } from '../../util/EventTracker';
 import { useUiStore } from '../../stores/useUiStore';
 import Popup from '../Popup.vue';

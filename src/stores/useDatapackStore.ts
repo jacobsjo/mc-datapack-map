@@ -1,12 +1,13 @@
 import { defineStore } from "pinia";
 
-import { AnonymousDatapack, Datapack, DatapackList, ResourceLocation } from "mc-datapack-loader"
-import { computed, onMounted, reactive, ref, watch } from "vue";
-import { DensityFunction, Holder, HolderSet, Identifier, NoiseParameters, StructureSet, WorldgenRegistries, WorldgenStructure, StructureTemplatePool, Structure, NbtFile, Registry, Json } from "deepslate";
+import { AnonymousDatapack, Datapack, DatapackList, Identifier, ResourceLocation } from "mc-datapack-loader"
+import { computed, reactive, ref, watch } from "vue";
 import { useSettingsStore } from "./useSettingsStore.js";
-import { updateUrlParam, versionMetadata } from "../util.js";
+import { updateUrlParam } from "../util.js";
 import { useI18n } from "vue-i18n";
+import { versionMetadata } from "../util/VersionMetadata.js";
 
+import messages from '@intlify/unplugin-vue-i18n/messages'
 
 export const useDatapackStore = defineStore('datapacks', () => {
     const uri = window.location.search.substring(1)
@@ -32,11 +33,7 @@ export const useDatapackStore = defineStore('datapacks', () => {
 
     const datapacks = reactive<{datapack: Datapack, key: number, id?: string}[]>(ds)
 
-    var last_version = settingsStore.mc_version
-    settingsStore.$subscribe(async () => {
-        if (last_version === settingsStore.mc_version)
-            return
-
+    watch(() => settingsStore.mc_version, async () => {
         const metadata = versionMetadata[settingsStore.mc_version];
         const vanillaDatapack = Datapack.fromZipUrl(`./vanilla_datapacks/vanilla_${metadata.vanillaDatapack}.zip`, metadata.datapackFormat)
         datapacks[0].datapack = vanillaDatapack
@@ -45,13 +42,12 @@ export const useDatapackStore = defineStore('datapacks', () => {
         for (var i = 1; i < datapacks.length ; i++){
             datapacks[i].datapack.setPackVersion(metadata.datapackFormat)
         }
-
-        last_version = settingsStore.mc_version
     })
 
     watch(datapacks, (new_datapacks) => {
         const ids = new_datapacks.flatMap(d => d.id ? [d.id] : [])
         updateUrlParam('datapacks', ids.length > 0 ? ids.join(',') : undefined)
+        reloadDatapack()
     })
 
     const datapack_list = new class implements DatapackList{
@@ -72,57 +68,30 @@ export const useDatapackStore = defineStore('datapacks', () => {
     })
 
     const world_presets = computed(async () => {
-        // TODO use deepslate HolderSet 
         const normal_world_preset_tag = await composite_datapack.get(ResourceLocation.WORLDGEN_WORLD_PRESET_TAG, Identifier.create("normal")) as { values: string[] }
         return normal_world_preset_tag.values.map(id => Identifier.parse(id))
     })
 
-    const registered = computed(reloadDatapack)
-
-    async function registerType<T>(location: ResourceLocation, registry: Registry<T>, loader: (json: any, id: Identifier) => (T | (() => T))): Promise<void>{
-        registry.clear()
-        await Promise.all((await composite_datapack.getIds(location)).map(id => new Promise<void>(async (resolve) => {
-            try {
-                const data = await composite_datapack.get(location, id)
-                try {
-                    registry.register(id, loader(data, id))
-                } catch (e) {
-                    console.warn(`Failed to register ${location.location}: ${id.toString()}: ${e}`)
-                }
-            } catch (e) {
-                console.warn(`Failed to load ${location.location}: ${id.toString()}: ${e}`)
-            }
-            resolve()
-        })))
-    }
-
-    async function registerTag<T>(location: ResourceLocation, registry: Registry<T>){
-        await registerType(location, registry.getTagRegistry(), (json, id) => HolderSet.fromJson<T>(registry, json, id))
-    }
+    const registered = ref<Promise<void>>()
 
     async function reloadDatapack() {
-        const promises: Promise<void>[] = []
-        promises.push(registerType(ResourceLocation.WORLDGEN_DENSITY_FUNCTION, WorldgenRegistries.DENSITY_FUNCTION, (json) => new DensityFunction.HolderHolder(Holder.parser(WorldgenRegistries.DENSITY_FUNCTION, DensityFunction.fromJson)(json))))
-        promises.push(registerType(ResourceLocation.WORLDGEN_NOISE, WorldgenRegistries.NOISE, NoiseParameters.fromJson))
-        promises.push(registerType(ResourceLocation.WORLDGEN_STRUCTURE_SET, StructureSet.REGISTRY, StructureSet.fromJson))
-        promises.push(registerType(ResourceLocation.WORLDGEN_TEMPLATE_POOL, StructureTemplatePool.REGISTRY, StructureTemplatePool.fromJson))
-        promises.push(registerType(versionMetadata[settingsStore.mc_version].resourceLocations.structure, Structure.REGISTRY, (arrayBuffer) => () => Structure.fromNbt(NbtFile.read(new Uint8Array(arrayBuffer)).root)))
-        promises.push(new Promise(async (resolve) => {
-            await registerType(ResourceLocation.WORLDGEN_BIOME, WorldgenRegistries.BIOME, () => {return {}})
-            await registerTag(ResourceLocation.WORLDGEN_BIOME_TAG, WorldgenRegistries.BIOME)
-            await registerType(ResourceLocation.WORLDGEN_STRUCTURE, WorldgenStructure.REGISTRY, worldgenStructureFromJson)
-            await registerTag(ResourceLocation.WORLDGEN_STRUCTURE_TAG, WorldgenStructure.REGISTRY)
-            resolve()
-        }))
-        await Promise.all(promises)
-    }
+        registered.value = versionMetadata[settingsStore.mc_version].worldgenEngine.loadFromDatapack(composite_datapack, settingsStore.mc_version);
 
-    function worldgenStructureFromJson(obj: unknown){
-        const root = Json.readObject(obj) ?? {}
-        if (!versionMetadata[settingsStore.mc_version].dimensionPaddingEnabled){
-            delete root.dimension_padding
+        const langs = await composite_datapack.getIds(ResourceLocation.LANGUAGE)
+
+        for (const locale of i18n.availableLocales){
+            const minecraft_messages: {[key: string]: string} = {}
+            const minecraft_locale = i18n.t('locale.minecraft_locale', 1, {locale: locale})
+            for (const lang of langs.filter(l => l.path === minecraft_locale)){
+                const json = await composite_datapack.get(ResourceLocation.LANGUAGE, lang) as any
+                for (const key in json){
+                    minecraft_messages[`minecraft.${key}`] = json[key]
+                }
+            }
+
+            i18n.setLocaleMessage(locale, messages?.[locale] ?? {}) 
+            i18n.mergeLocaleMessage(locale, minecraft_messages)
         }
-        return WorldgenStructure.fromJson(obj)
     }
 
     function addDatapack(datapack: Datapack) {
@@ -179,6 +148,8 @@ export const useDatapackStore = defineStore('datapacks', () => {
     
         return fileInfo.url
     }    
+
+    reloadDatapack()
 
     return { datapacks, composite_datapack, registered, reloadDatapack, addDatapack, removeDatapack, dimensions, world_presets, addModrinthDatapack }
 })
