@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { XoroshiroRandom } from 'deepslate';  // OK usage
+import { XoroshiroRandom } from 'deepslate-26.3';  // OK usage
 import { ref } from 'vue';
 import { useDatapackStore } from '../stores/useDatapackStore';
 import { useSettingsStore } from '../stores/useSettingsStore';

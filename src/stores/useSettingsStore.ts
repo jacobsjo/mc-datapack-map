@@ -9,7 +9,7 @@ import { versionMetadata } from "../util/VersionMetadata.js";
 
 export const useSettingsStore = defineStore('settings', () => {
     const defaults = {
-        mc_version: "26_2",
+        mc_version: "26_3",
         world_preset: "minecraft:normal",
         dimension: "minecraft:overworld",
         seed: "0"

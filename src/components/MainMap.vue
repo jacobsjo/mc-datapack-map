@@ -8,7 +8,7 @@ import BiomeTooltip from './BiomeTooltip.vue';
 import {
     BlockPos,
     ChunkPos,
-} from 'deepslate';
+} from '../util/types';
 import YSlider from './YSlider.vue';
 import { useSearchStore } from '../stores/useBiomeSearchStore';
 import { useSettingsStore } from '../stores/useSettingsStore';
@@ -30,7 +30,7 @@ let graticule: Graticule
 const tooltip_left = ref(0)
 const tooltip_top = ref(0)
 const tooltip_biome = ref(Identifier.create("void"))
-const tooltip_position = ref(BlockPos.ZERO)
+const tooltip_position = ref([0,0,0])
 const show_tooltip = ref(false)
 const show_info = ref(false)
 
@@ -152,7 +152,7 @@ function getPosition(map: L.Map, latlng: L.LatLng) {
     const surface = (loadedDimensionStore.loaded_dimension.getSurface((pos.x >> 2) << 2, y.value, (pos.y >> 2) << 2)) ?? Number.POSITIVE_INFINITY
 
     const pos_y: number = project_down.value ? Math.min(surface, y.value) : y.value
-    return BlockPos.create(pos.x, pos_y, pos.y)
+    return [pos.x, pos_y, pos.y]
 }
 
 function isInBounds(pos: ChunkPos, min: ChunkPos, max: ChunkPos) {
@@ -167,8 +167,8 @@ function updateMarkers() {
     const minPos = crs.project(bounds.getNorthWest())
     const maxPos = crs.project(bounds.getSouthEast())
 
-    const minChunk = ChunkPos.create(minPos.x >> 4, -minPos.y >> 4)
-    const maxChunk = ChunkPos.create(maxPos.x >> 4, -maxPos.y >> 4)
+    const minChunk = [minPos.x >> 4, -minPos.y >> 4] as ChunkPos
+    const maxChunk = [maxPos.x >> 4, -maxPos.y >> 4] as ChunkPos
 
     var _needs_zoom = false
 

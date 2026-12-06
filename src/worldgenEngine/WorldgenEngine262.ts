@@ -1,4 +1,4 @@
-import { BiomeSource, BlockPos, Climate, DensityFunction, Holder, HolderSet, Json, NbtFile, NoiseGeneratorSettings, NoiseParameters, RandomState, Registry, Structure, StructurePlacement, StructureSet, StructureTemplatePool, WorldgenRegistries, WorldgenStructure } from "deepslate"
+import { BiomeSource, BlockPos, Climate, DensityFunction, Holder, HolderSet, Json, NbtFile, NoiseGeneratorSettings, NoiseParameters, RandomState, Registry, Structure, StructurePlacement, StructureSet, StructureTemplatePool, WorldgenRegistries, WorldgenStructure } from "deepslate-26.2"
 import { AnonymousDatapack, Identifier, ResourceLocation } from "mc-datapack-loader"
 import { getCustomDensityFunction, SpawnTargetAlgorithm } from "../util"
 import { BiomeColors } from "../util/BiomeColors"
@@ -61,7 +61,6 @@ export class WorldgenEngine262 implements WorldgenEngine {
     }
 
     public getStructureSetsForStructures(structures: Set<string>): {sets: Identifier[], unsupported_sets: Identifier[]} {
-        console.info(structures)
         const sets: Identifier[] = []
         const unsupported_sets: Identifier[] = []
         for (const id of StructureSet.REGISTRY.keys()){

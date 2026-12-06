@@ -1,4 +1,4 @@
-import { BiomeSource, Climate, DensityFunction, Holder, HolderSet, Json, NbtFile, NoiseGeneratorSettings, NoiseParameters, RandomState, Registry, Structure, StructurePlacement, StructureSet, StructureTemplatePool, WorldgenRegistries, WorldgenStructure } from "deepslate"
+import { BiomeSource, Climate, DensityFunction, Holder, HolderSet, Json, NbtFile, NoiseChunkGenerator, NoiseGeneratorSettings, NormalNoise, RandomState, Registry, Structure, StructurePlacement, StructureSet, StructureTemplatePool, WorldgenRegistries, WorldgenStructure } from "deepslate-26.3"
 import { AnonymousDatapack, Identifier, ResourceLocation } from "mc-datapack-loader"
 import { getCustomDensityFunction, SpawnTargetAlgorithm } from "../util"
 import { BiomeColors } from "../util/BiomeColors"
@@ -108,7 +108,7 @@ export class WorldgenEngine263 implements WorldgenEngine {
 
         const promises: Promise<void>[] = []
         promises.push(this.registerType(datapack, ResourceLocation.WORLDGEN_DENSITY_FUNCTION, WorldgenRegistries.DENSITY_FUNCTION, (json) => new DensityFunction.HolderHolder(Holder.parser(WorldgenRegistries.DENSITY_FUNCTION, DensityFunction.fromJson)(json))))
-        promises.push(this.registerType(datapack, ResourceLocation.WORLDGEN_NOISE, WorldgenRegistries.NOISE, NoiseParameters.fromJson))
+        promises.push(this.registerType(datapack, ResourceLocation.WORLDGEN_NOISE, WorldgenRegistries.NOISE, NormalNoise.fromJson))
         promises.push(this.registerType(datapack, ResourceLocation.WORLDGEN_STRUCTURE_SET, StructureSet.REGISTRY, StructureSet.fromJson))
         promises.push(this.registerType(datapack, ResourceLocation.WORLDGEN_TEMPLATE_POOL, StructureTemplatePool.REGISTRY, StructureTemplatePool.fromJson))
         promises.push(this.registerType(datapack, ResourceLocation.STRUCTURE, Structure.REGISTRY, (arrayBuffer) => () => Structure.fromNbt(NbtFile.read(new Uint8Array(arrayBuffer)).root)))
@@ -177,7 +177,7 @@ export class WorldgenEngine263 implements WorldgenEngine {
     public loadFromMessage(message: any){ // Message
         this.#mc_version = message.mc_version
         this.registerTypeFromMessage(message.registries, WorldgenRegistries.DENSITY_FUNCTION, (json) => new DensityFunction.HolderHolder(Holder.parser(WorldgenRegistries.DENSITY_FUNCTION, DensityFunction.fromJson)(json)))
-        this.registerTypeFromMessage(message.registries, WorldgenRegistries.NOISE, NoiseParameters.fromJson)
+        this.registerTypeFromMessage(message.registries, WorldgenRegistries.NOISE, NormalNoise.fromJson)
         this.registerTypeFromMessage(message.registries, StructureSet.REGISTRY, StructureSet.fromJson)
         this.registerTypeFromMessage(message.registries, StructureTemplatePool.REGISTRY, StructureTemplatePool.fromJson)
         this.registerTypeFromMessage(message.registries, Structure.REGISTRY, (arrayBuffer) => () => Structure.fromNbt(NbtFile.read(new Uint8Array(arrayBuffer)).root))
@@ -307,7 +307,6 @@ export class WorldgenEngine263 implements WorldgenEngine {
                 surfaceDensityFunction = new DensityFunction.HolderHolder(
                     Holder.reference(WorldgenRegistries.DENSITY_FUNCTION, surfaceDensityFunctionId))
                         .mapAll(randomState.createVisitor(
-                            noiseGeneratorSettings.noise,
                             noiseGeneratorSettings.legacyRandomSource
                         ))
             }
@@ -318,12 +317,17 @@ export class WorldgenEngine263 implements WorldgenEngine {
                 terrainDensityFunction = new DensityFunction.HolderHolder(
                     Holder.reference(WorldgenRegistries.DENSITY_FUNCTION, terrainDensityFunctionId))
                         .mapAll(randomState.createVisitor(
-                            noiseGeneratorSettings.noise,
                             noiseGeneratorSettings.legacyRandomSource
                         ))
             }
 
-            const structureGenerationContext = new WorldgenStructure.GenerationContext(seed, biomeSource, noiseGeneratorSettings, levelHeight)
+            const structureGenerationContext: WorldgenStructure.GenerationContext = {
+                chunkGenerator: new NoiseChunkGenerator(biomeSource, noiseGeneratorSettings),
+                seed,
+                biomeSource,
+                levelHeight,
+                randomState
+            }
 
             const spawnPoint = this.calculateSpawnPoint(sampler, false, Json.readArray((noiseGeneratorSettings as any).spawnTarget ?? [], Climate.ParamPoint.fromJson) ?? [])
 

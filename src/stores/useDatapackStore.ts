@@ -1,11 +1,10 @@
 import { defineStore } from "pinia";
 
 import { AnonymousDatapack, Datapack, DatapackList, Identifier, ResourceLocation } from "mc-datapack-loader"
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { useSettingsStore } from "./useSettingsStore.js";
 import { updateUrlParam } from "../util.js";
 import { useI18n } from "vue-i18n";
-import { WorldgenEngine } from "../worldgenEngine/WorldgenEngine.js";
 import { versionMetadata } from "../util/VersionMetadata.js";
 
 
