@@ -15,9 +15,9 @@ import { useSettingsStore } from '../stores/useSettingsStore';
 import { useLoadedDimensionStore } from '../stores/useLoadedDimensionStore'
 import MapButton from './MapButton.vue';
 import { useI18n } from 'vue-i18n';
-import { versionMetadata } from "../util";
 import { Identifier } from "mc-datapack-loader";
 import { WorldgenEngine } from "../worldgenEngine/WorldgenEngine";
+import { versionMetadata } from "../util/VersionMetadata";
 
 const searchStore = useSearchStore()
 const settingsStore = useSettingsStore()
@@ -244,7 +244,7 @@ function getMarker(structureId: Identifier, pos: BlockPos) {
     const popup = L.popup().setContent(() => `${settingsStore.getLocalizedName("structure", structureId, false)}<br />${i18n.t("map.coords.xyz", {x: pos[0], y: pos[1], z: pos[2]})}`)
     const marker = L.marker(crs.unproject(mapPos))
     marker.bindPopup(popup).addTo(markers)
-    const iconUrl = WorldgenEngine.getInstance().structureIcons.get(structureId)
+    const iconUrl = versionMetadata[settingsStore.mc_version].worldgenEngine.structureIcons.get(structureId)
     marker.setIcon(L.icon({
         iconUrl: iconUrl,
         iconSize: [32, 32],

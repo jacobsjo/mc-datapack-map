@@ -9,6 +9,7 @@ import { Ref, watch } from "vue";
 import { Identifier } from "mc-datapack-loader";
 import { WorldgenEngine } from "../worldgenEngine/WorldgenEngine.js";
 import { useDatapackStore } from "../stores/useDatapackStore.js";
+import { versionMetadata } from "../util/VersionMetadata.js";
 
 const WORKER_COUNT = 4
 
@@ -116,7 +117,7 @@ export class BiomeLayer extends L.GridLayer {
 		const project_down = this.project_down.value
 		const do_hillshade = this.do_hillshade.value
 		const show_sealevel = this.show_sealevel.value
-		const biomeColors = WorldgenEngine.getInstance().biomeColors
+		const biomeColors = versionMetadata[this.settingsStore.mc_version].worldgenEngine.biomeColors
 
 		for (let x = 0; x < this.tileSize * this.calcResolution; x++) {
 			for (let z = 0; z < this.tileSize * this.calcResolution; z++) {
@@ -201,10 +202,11 @@ export class BiomeLayer extends L.GridLayer {
 		worldgenEngine?: boolean
 	}) {
 		this.generationVersion++
-		const message: {worldgenEngine?: any, settings: any} = {settings: {}}
+		const message: {mc_version?: any, worldgenEngine?: any, settings: any} = {settings: {}}
 
 		if (do_update.worldgenEngine) {
-			message.worldgenEngine = WorldgenEngine.getInstance().getMessage()
+			message.mc_version = this.settingsStore.mc_version
+			message.worldgenEngine = versionMetadata[this.settingsStore.mc_version].worldgenEngine.getMessage()
 		}
 
 		message.settings.generationVersion = this.generationVersion

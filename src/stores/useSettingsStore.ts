@@ -3,8 +3,9 @@ import { computed, ref, watch, watchEffect } from "vue";
 import { useI18n } from "vue-i18n";
 import { useDatapackStore } from "./useDatapackStore.js";
 import { EventTracker } from "../util/EventTracker.js";
-import { parseSeed, updateUrlParam, versionMetadata } from "../util.js";
+import { parseSeed, updateUrlParam } from "../util.js";
 import { Identifier } from "mc-datapack-loader";
+import { versionMetadata } from "../util/VersionMetadata.js";
 
 export const useSettingsStore = defineStore('settings', () => {
     const defaults = {

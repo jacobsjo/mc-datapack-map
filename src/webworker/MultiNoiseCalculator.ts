@@ -5,8 +5,11 @@ export { };
 
 import { Identifier } from "mc-datapack-loader";
 import { WorldgenEngine } from "../worldgenEngine/WorldgenEngine";
+import { versionMetadata } from "../util/VersionMetadata";
 
 class MultiNoiseCalculator {
+
+	private worldgenEngine: WorldgenEngine | undefined
 
 	private state: {
 		worldgenEngine?: WorldgenEngine
@@ -38,7 +41,7 @@ class MultiNoiseCalculator {
 			this.state.projectDown = settings.project_down ?? this.state.projectDown
 			this.state.generationVersion = settings.generationVersion ?? this.state.generationVersion
 
-			this.state.dimension = await WorldgenEngine.getInstance().getDimension(
+			this.state.dimension = await this.worldgenEngine!.getDimension(
 				Identifier.parse(settings.dimensionId),
 				Identifier.parse(settings.presetId),
 				settings.seed)
@@ -47,8 +50,9 @@ class MultiNoiseCalculator {
 		})
 	}
 
-	public updateWorldgenEngine(worldgenEngineMessage: unknown){
-		WorldgenEngine.getInstance().loadFromMessage(worldgenEngineMessage)
+	public updateWorldgenEngine(mc_version: string, worldgenEngineMessage: unknown){
+		this.worldgenEngine = versionMetadata[mc_version].worldgenEngine
+		this.worldgenEngine.loadFromMessage(worldgenEngineMessage)
 	}
 
 	public addTask(task: any){
@@ -106,7 +110,7 @@ multiNoiseCalculator.loop()
 
 self.onmessage = async (evt: ExtendableMessageEvent) => {
 	if ("worldgenEngine" in evt.data){
-		multiNoiseCalculator.updateWorldgenEngine(evt.data.worldgenEngine)
+		multiNoiseCalculator.updateWorldgenEngine(evt.data.mc_version, evt.data.worldgenEngine)
 	}
 
 	// all messages that contain datapack update also contain settings

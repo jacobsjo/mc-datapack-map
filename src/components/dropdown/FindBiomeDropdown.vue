@@ -1,17 +1,16 @@
 
 <script setup lang="ts">
-import { reactive } from 'vue';
 import { useSearchStore } from '../../stores/useBiomeSearchStore'
 import ListDropdown from './ListDropdown.vue';
-import { useLoadedDimensionStore } from '../../stores/useLoadedDimensionStore';
 import { useI18n } from 'vue-i18n';
 import { Identifier } from 'mc-datapack-loader';
-import { WorldgenEngine } from '../../worldgenEngine/WorldgenEngine';
+import { versionMetadata } from '../../util/VersionMetadata';
+import { useSettingsStore } from '../../stores/useSettingsStore';
 
 const i18n = useI18n()
 
 const searchStore = useSearchStore()
-const loadedDimensionStore = useLoadedDimensionStore()
+const settingsStore = useSettingsStore()
 
 function toggleBiome(biome: Identifier){
     if (searchStore.biomes.has(biome.toString())){
@@ -37,9 +36,9 @@ function disableGroup(group: string){
     <ListDropdown
         :type="'biome'"
         :placeholder="i18n.t('dropdown.search_biome.placeholder')"
-        :entries="WorldgenEngine.getInstance().getBiomes()"
+        :entries="versionMetadata[settingsStore.mc_version].worldgenEngine.getBiomes()"
         :selected="searchStore.biomes"
-        :colors="WorldgenEngine.getInstance().biomeColors"
+        :colors="versionMetadata[settingsStore.mc_version].worldgenEngine.biomeColors"
         @toggle="toggleBiome"
         @disableGroup="disableGroup" />
 </template>

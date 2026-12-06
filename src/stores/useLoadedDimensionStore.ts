@@ -5,6 +5,7 @@ import { useSettingsStore } from "./useSettingsStore.js";
 
 import { WorldgenEngine } from "../worldgenEngine/WorldgenEngine.js";
 import { reactive, ref, watch } from "vue";
+import { versionMetadata } from "../util/VersionMetadata.js";
 
 
 export const useLoadedDimensionStore = defineStore('loaded_dimension', () => {
@@ -46,11 +47,10 @@ export const useLoadedDimensionStore = defineStore('loaded_dimension', () => {
         reload()
     })
 
-    watch(() => settingsStore.mc_version, reload)
     watch(() => settingsStore.world_preset, reload)
     watch(() => settingsStore.dimension, reload)
     watch(() => settingsStore.seed, () => {
-        WorldgenEngine.getInstance().clearDimensions()
+        versionMetadata[settingsStore.mc_version].worldgenEngine.clearDimensions()
         reload()
     })
 
@@ -58,7 +58,7 @@ export const useLoadedDimensionStore = defineStore('loaded_dimension', () => {
     async function reload() {
         await datapackStore.registered
         console.info("loaded dimension reload")
-        const newDimension = await WorldgenEngine.getInstance().getDimension(settingsStore.dimension, settingsStore.world_preset, settingsStore.seed)
+        const newDimension = await versionMetadata[settingsStore.mc_version].worldgenEngine.getDimension(settingsStore.dimension, settingsStore.world_preset, settingsStore.seed)
         if (newDimension !== undefined){
             loaded_dimension.value = newDimension
         }

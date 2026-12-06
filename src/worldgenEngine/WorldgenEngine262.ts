@@ -1,9 +1,10 @@
-import { BiomeSource, Climate, DensityFunction, Holder, HolderSet, Json, NbtFile, NoiseGeneratorSettings, NoiseParameters, RandomState, Registry, Structure, StructurePlacement, StructureSet, StructureTemplatePool, WorldgenRegistries, WorldgenStructure } from "deepslate"
+import { BiomeSource, BlockPos, Climate, DensityFunction, Holder, HolderSet, Json, NbtFile, NoiseGeneratorSettings, NoiseParameters, RandomState, Registry, Structure, StructurePlacement, StructureSet, StructureTemplatePool, WorldgenRegistries, WorldgenStructure } from "deepslate"
 import { AnonymousDatapack, Identifier, ResourceLocation } from "mc-datapack-loader"
-import { BlockPos, ChunkPos, getCustomDensityFunction, SpawnTargetAlgorithm, versionMetadata } from "../util"
+import { getCustomDensityFunction, SpawnTargetAlgorithm } from "../util"
 import { BiomeColors } from "../util/BiomeColors"
 import { StructureIcons } from "../util/StructureIcons"
 import { WorldgenEngine } from "./WorldgenEngine"
+import { ChunkPos } from "../util/types"
 
 type RegisryMessage = {[key: string]: {[key: string]: unknown}}
 
@@ -15,6 +16,18 @@ type Message = {
 }
 
 export class WorldgenEngine262 implements WorldgenEngine {
+
+    constructor (
+        private config: {
+            structureLocation: ResourceLocation,
+            dimensionPaddingEnabled: boolean
+            vanillaDatapack: string,
+            spawnAlgorithm: SpawnTargetAlgorithm
+        }
+    ) {
+
+    }
+
     #DIMENSION_REGISTRY = new Registry<any>(Identifier.create("dimension"), (obj) => obj)
     #WORLD_PRESET_REGISTRY = new Registry<any>(Identifier.create("worldgen/world_preset"), (obj) => obj)
     #DIMENSION_TYPE_REGISTRY = new Registry<any>(Identifier.create("dimension_type"), (obj) => obj)
@@ -101,16 +114,16 @@ export class WorldgenEngine262 implements WorldgenEngine {
         promises.push(this.registerType(datapack, ResourceLocation.WORLDGEN_NOISE, WorldgenRegistries.NOISE, NoiseParameters.fromJson))
         promises.push(this.registerType(datapack, ResourceLocation.WORLDGEN_STRUCTURE_SET, StructureSet.REGISTRY, StructureSet.fromJson))
         promises.push(this.registerType(datapack, ResourceLocation.WORLDGEN_TEMPLATE_POOL, StructureTemplatePool.REGISTRY, StructureTemplatePool.fromJson))
-        promises.push(this.registerType(datapack, versionMetadata[mc_version].resourceLocations.structure, Structure.REGISTRY, (arrayBuffer) => () => Structure.fromNbt(NbtFile.read(new Uint8Array(arrayBuffer)).root)))
+        promises.push(this.registerType(datapack, this.config.structureLocation, Structure.REGISTRY, (arrayBuffer) => () => Structure.fromNbt(NbtFile.read(new Uint8Array(arrayBuffer)).root)))
         promises.push(new Promise(async (resolve) => {
             await this.registerType(datapack, ResourceLocation.WORLDGEN_BIOME, WorldgenRegistries.BIOME, () => {return {}})
             await this.registerTag(datapack, ResourceLocation.WORLDGEN_BIOME_TAG, WorldgenRegistries.BIOME)
             await this.registerType(datapack, ResourceLocation.WORLDGEN_STRUCTURE, WorldgenStructure.REGISTRY, (obj: unknown) => {
                     const root = Json.readObject(obj) ?? {}
-                    if (!versionMetadata[mc_version].dimensionPaddingEnabled){
+                    if (!this.config.dimensionPaddingEnabled){
                         delete root.dimension_padding
                     }
-                    return WorldgenStructure.fromJson(obj)
+                    return WorldgenStructure.fromJson(root)
                 }
             )
             await this.registerTag(datapack, ResourceLocation.WORLDGEN_STRUCTURE_TAG, WorldgenStructure.REGISTRY)
@@ -179,10 +192,10 @@ export class WorldgenEngine262 implements WorldgenEngine {
         this.registerTagFromMessage(message.registries, WorldgenRegistries.BIOME)
         this.registerTypeFromMessage(message.registries, WorldgenStructure.REGISTRY, (obj: unknown) => {
             const root = Json.readObject(obj) ?? {}
-            if (!versionMetadata[message.mc_version].dimensionPaddingEnabled){
+            if (!this.config.dimensionPaddingEnabled){
                 delete root.dimension_padding
             }
-            return WorldgenStructure.fromJson(obj)
+            return WorldgenStructure.fromJson(root)
         })
         this.registerTagFromMessage(message.registries, WorldgenStructure.REGISTRY)
 
@@ -291,8 +304,7 @@ export class WorldgenEngine262 implements WorldgenEngine {
                     preset = parameter_list.preset
                 }
 
-                const metadata = versionMetadata[this.#mc_version!];
-                const response = await fetch(`/biome_parameters/minecraft_${metadata.vanillaDatapack}/${Identifier.parse(preset).path}.json`)
+                const response = await fetch(`/biome_parameters/minecraft_${this.config.vanillaDatapack}/${Identifier.parse(preset).path}.json`)
                 const json = await response.json()
 
                 biomeSourceJson.biomes = json.biomes
@@ -302,7 +314,7 @@ export class WorldgenEngine262 implements WorldgenEngine {
             const randomState = new RandomState(noiseGeneratorSettings, seed)
             const sampler = Climate.Sampler.fromRouter(randomState.router)
 
-            const surfaceDensityFunctionId = getCustomDensityFunction("snowcapped_surface", noiseSettingsId ?? Identifier.create("empty"), dimensionId)
+            const surfaceDensityFunctionId = getCustomDensityFunction(this, "snowcapped_surface", noiseSettingsId ?? Identifier.create("empty"), dimensionId)
             let surfaceDensityFunction: DensityFunction | undefined
             if (surfaceDensityFunctionId !== undefined){
                 surfaceDensityFunction = new DensityFunction.HolderHolder(
@@ -313,7 +325,7 @@ export class WorldgenEngine262 implements WorldgenEngine {
                         ))
             }
             
-            const terrainDensityFunctionId = getCustomDensityFunction("map_simple_terrain", noiseSettingsId ?? Identifier.create("empty"), dimensionId)
+            const terrainDensityFunctionId = getCustomDensityFunction(this, "map_simple_terrain", noiseSettingsId ?? Identifier.create("empty"), dimensionId)
             let terrainDensityFunction: DensityFunction | undefined
             if (terrainDensityFunctionId !== undefined){
                 terrainDensityFunction = new DensityFunction.HolderHolder(
@@ -326,7 +338,7 @@ export class WorldgenEngine262 implements WorldgenEngine {
 
             const structureGenerationContext = new WorldgenStructure.GenerationContext(seed, biomeSource, noiseGeneratorSettings, levelHeight)
 
-            const spawnPoint = this.calculateSpawnPoint(sampler, versionMetadata[this.#mc_version!].spawnAlgorithm === SpawnTargetAlgorithm.LEGACY_ZERO_BIASED, Json.readArray((noiseGeneratorSettings as any).spawnTarget ?? [], Climate.ParamPoint.fromJson) ?? [])
+            const spawnPoint = this.calculateSpawnPoint(sampler, this.config.spawnAlgorithm === SpawnTargetAlgorithm.LEGACY_ZERO_BIASED, Json.readArray((noiseGeneratorSettings as any).spawnTarget ?? [], Climate.ParamPoint.fromJson) ?? [])
 
             this.loadedDimensions.set(cacheString, new class implements WorldgenEngine.Dimension {
                 getBiome(x: number, y: number, z: number): Identifier {

@@ -4,7 +4,7 @@ import { ref } from 'vue';
 import { useDatapackStore } from '../stores/useDatapackStore';
 import { useRecentStore } from '../stores/useRecentStore';
 import { useSettingsStore } from '../stores/useSettingsStore';
-import { versionMetadata } from '../util';
+import { versionMetadata } from '../util/VersionMetadata';
 import DatapackSelection from './DatapackList.vue';
 import Footer from './Footer.vue';
 import MenuButtons from './MenuButtons.vue';

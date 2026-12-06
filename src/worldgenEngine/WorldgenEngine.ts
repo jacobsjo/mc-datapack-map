@@ -1,8 +1,8 @@
 import { AnonymousDatapack, Identifier } from "mc-datapack-loader"
-import { BlockPos, ChunkPos } from "../util"
 import { BiomeColors } from "../util/BiomeColors"
 import { StructureIcons } from "../util/StructureIcons"
 import { WorldgenEngine262 } from "./WorldgenEngine262"
+import { BlockPos, ChunkPos } from "../util/types"
 
 type RegisryMessage = {[key: string]: {[key: string]: unknown}}
 
@@ -31,12 +31,6 @@ export interface WorldgenEngine {
     getDimension(dimensionId: Identifier, worldPresetId: Identifier, seed: bigint): Promise<WorldgenEngine.Dimension | undefined>
 }
 
-export namespace WorldgenEngine {
-    const INSTANCE = new WorldgenEngine262()
-    export function getInstance(): WorldgenEngine{
-        return INSTANCE
-    }
-}
 export namespace WorldgenEngine {
     export interface Dimension {
         getBiome(x: number, y: number, z: number): Identifier

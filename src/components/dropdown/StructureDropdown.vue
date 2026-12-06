@@ -6,11 +6,14 @@ import { useLoadedDimensionStore } from '../../stores/useLoadedDimensionStore.js
 import { useI18n } from 'vue-i18n';
 import { Identifier } from 'mc-datapack-loader';
 import { WorldgenEngine } from '../../worldgenEngine/WorldgenEngine.js';
+import { versionMetadata } from '../../util/VersionMetadata.js';
+import { useSettingsStore } from '../../stores/useSettingsStore.js';
 
 const {t, locale} = useI18n()
 
 const searchStore = useSearchStore()
 const loadedDimensionStore = useLoadedDimensionStore()
+const settingsStore = useSettingsStore()
 
 function toggleStructure(structure: Identifier){
     if (searchStore.structures.has(structure.toString())){
@@ -34,8 +37,8 @@ function disableGroup(group: string){
     <ListDropdown
         :type="'structure'"
         :placeholder="t('dropdown.structure_positions.placeholder')"
-        :entries="WorldgenEngine.getInstance().getVisibleStructures()"
-        :icons="WorldgenEngine.getInstance().structureIcons"
+        :entries="versionMetadata[settingsStore.mc_version].worldgenEngine.getVisibleStructures()"
+        :icons="versionMetadata[settingsStore.mc_version].worldgenEngine.structureIcons"
         :selected="searchStore.structures"
         @toggle="toggleStructure"
         @disableGroup="disableGroup" />
