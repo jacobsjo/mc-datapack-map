@@ -130,7 +130,7 @@ export class WorldgenEngine262 implements WorldgenEngine {
         }))
 
         promises.push(this.registerType(datapack, ResourceLocation.WORLDGEN_NOISE_SETTINGS, WorldgenRegistries.NOISE_SETTINGS, (obj) => {
-            const settings = NoiseGeneratorSettings.fromJson(obj) as any
+            const settings = noiseGeneratorSettingsFromJson(obj) as any
             settings.spawnTarget = obj.spawn_target
             return settings
         }))
@@ -199,7 +199,7 @@ export class WorldgenEngine262 implements WorldgenEngine {
         this.registerTagFromMessage(message.registries, WorldgenStructure.REGISTRY)
 
         this.registerTypeFromMessage(message.registries, WorldgenRegistries.NOISE_SETTINGS, (obj) => {
-            const settings = NoiseGeneratorSettings.fromJson(obj) as any
+            const settings = noiseGeneratorSettingsFromJson(obj) as any
             settings.spawnTarget = obj.spawn_target
             return settings
         })
@@ -285,7 +285,7 @@ export class WorldgenEngine262 implements WorldgenEngine {
             let noiseGeneratorSettings: NoiseGeneratorSettings
             let noiseSettingsId: Identifier | undefined
             if (typeof generator.settings === "object") {
-                noiseGeneratorSettings = NoiseGeneratorSettings.fromJson(generator.settings) ?? {}
+                noiseGeneratorSettings = noiseGeneratorSettingsFromJson(generator.settings) ?? {}
             } else if (typeof generator.settings === "string") {
                 noiseSettingsId = Identifier.parse(Json.readString(generator.settings) ?? "")
                 noiseGeneratorSettings = WorldgenRegistries.NOISE_SETTINGS.get(noiseSettingsId)!
@@ -455,4 +455,13 @@ export class WorldgenEngine262 implements WorldgenEngine {
             }
         }        
     }
+}
+
+function noiseGeneratorSettingsFromJson(obj: unknown){
+    // Hack to make Tectonic work in < 1.21.9 where preliminary_surface_level doesn't exist; we don't need the preliminary_surface_level
+    if ((obj as any)?.noise_router?.preliminary_surface_level !== undefined){
+        (obj as any).noise_router.preliminary_surface_level = 0
+    }
+
+    return NoiseGeneratorSettings.fromJson(obj)
 }
