@@ -65,5 +65,6 @@
     "minecraft:lush_caves": { "r": 112, "g": 255, "b": 79 },
     "minecraft:dripstone_caves": { "r": 140, "g": 124, "b": 0 },
     "minecraft:sulfur_caves": { "r": 234, "g": 214, "b": 35 },
-    "minecraft:dappled_forest": { "r": 208, "g": 143, "b": 57 }
+    "minecraft:dappled_forest": { "r": 208, "g": 143, "b": 57 },
+    "minecraft:ice_caves": { "r": 163, "g": 243, "b": 244 }
 }
