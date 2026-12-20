@@ -5,6 +5,7 @@ import { useDatapackStore } from "./useDatapackStore.js";
 import { EventTracker } from "../util/EventTracker.js";
 import { parseSeed, updateUrlParam } from "../util.js";
 import { Identifier } from "mc-datapack-loader";
+import { BiomeColors } from "../util/BiomeColors"
 import { versionMetadata } from "../util/VersionMetadata.js";
 
 export const useSettingsStore = defineStore('settings', () => {
@@ -32,6 +33,8 @@ export const useSettingsStore = defineStore('settings', () => {
     const world_preset = ref(Identifier.parse(params.world_preset))
     const dimension = ref(Identifier.parse(params.dimension))
     const seed = ref(parseSeed(params.seed))
+    const overrideBiomeSource = ref<unknown | undefined>(undefined)
+    const overrideBiomeColors = ref<BiomeColors | undefined>(undefined)
 
     const datapackStore = useDatapackStore()
 
@@ -81,6 +84,15 @@ export const useSettingsStore = defineStore('settings', () => {
         return i18n.t(`minecraft.${type}.${id.namespace}.${id.path.replace('/','.')}`, fallbackString)
     }
 
+    window.onmessage = msg => {
+        if (msg.data.setBiomeLayout !== undefined) {
+            overrideBiomeSource.value = msg.data.setBiomeLayout
+        }
+        if (msg.data.setBiomeColors !== undefined){
+            overrideBiomeColors.value = new BiomeColors('c', msg.data.setBiomeColors as {[key: string]: { r: number, g: number, b: number }})
+            console.log(overrideBiomeColors.value)
+        }
+    }
 
-    return {mc_version, world_preset, dimension, seed, collator, dev_mode, getLocalizedName}
+    return {mc_version, world_preset, dimension, seed, collator, dev_mode, getLocalizedName, overrideBiomeSource, overrideBiomeColors}
 })

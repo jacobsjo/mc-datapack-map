@@ -53,12 +53,12 @@ export const useLoadedDimensionStore = defineStore('loaded_dimension', () => {
         versionMetadata[settingsStore.mc_version].worldgenEngine.clearDimensions()
         reload()
     })
-
+    watch(() => settingsStore.overrideBiomeSource, reload)
     
     async function reload() {
         await datapackStore.registered
         console.info("loaded dimension reload")
-        const newDimension = await versionMetadata[settingsStore.mc_version].worldgenEngine.getDimension(settingsStore.dimension, settingsStore.world_preset, settingsStore.seed)
+        const newDimension = await versionMetadata[settingsStore.mc_version].worldgenEngine.getDimension(settingsStore.dimension, settingsStore.world_preset, settingsStore.seed, settingsStore.overrideBiomeSource)
         if (newDimension !== undefined){
             loaded_dimension.value = newDimension
         }

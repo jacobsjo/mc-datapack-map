@@ -28,7 +28,7 @@ export interface WorldgenEngine {
     get structureIcons(): StructureIcons
     get biomeColors(): BiomeColors
     isStructureHidden(id: Identifier): boolean
-    getDimension(dimensionId: Identifier, worldPresetId: Identifier, seed: bigint): Promise<WorldgenEngine.Dimension | undefined>
+    getDimension(dimensionId: Identifier, worldPresetId: Identifier, seed: bigint, overrideBiomeSource?: unknown): Promise<WorldgenEngine.Dimension | undefined>
 }
 
 export namespace WorldgenEngine {

@@ -257,10 +257,10 @@ export class WorldgenEngine262 implements WorldgenEngine {
         return this.#hiddenStructures.has(id.toString())
     }
 
-    public async getDimension(dimensionId: Identifier, worldPresetId: Identifier, seed: bigint): Promise<WorldgenEngine.Dimension | undefined>{
+    public async getDimension(dimensionId: Identifier, worldPresetId: Identifier, seed: bigint, overrideBiomeSource?: unknown): Promise<WorldgenEngine.Dimension | undefined>{
         const cacheString = `${worldPresetId.toString()};${dimensionId.toString()}`
 
-        if (!this.loadedDimensions.has(cacheString)){
+        if (overrideBiomeSource || !this.loadedDimensions.has(cacheString)){
             let dimensionJson: any
             
             if (this.#DIMENSION_REGISTRY.has(dimensionId)) {
@@ -294,7 +294,7 @@ export class WorldgenEngine262 implements WorldgenEngine {
             }
 
             // if multi noise is using preset, fill in Build-In biome list
-            const biomeSourceJson = Json.readObject(generator.biome_source) ?? {}
+            const biomeSourceJson = Json.readObject(overrideBiomeSource ?? generator.biome_source) ?? {}
             if (biomeSourceJson.type === "minecraft:multi_noise" && "preset" in biomeSourceJson) {
                 let preset = Json.readString(biomeSourceJson.preset) ?? ""
                 const preset_id = Identifier.parse(preset)

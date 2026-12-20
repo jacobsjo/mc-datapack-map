@@ -34,6 +34,7 @@ class MultiNoiseCalculator {
 		seed: bigint,
 		y: number,
 		project_down: boolean
+		overrideBiomeSource: unknown | undefined
 	}) {
 		this.taskQueue = []
 		this.updating = new Promise(async r => {
@@ -44,7 +45,9 @@ class MultiNoiseCalculator {
 			this.state.dimension = await this.worldgenEngine!.getDimension(
 				Identifier.parse(settings.dimensionId),
 				Identifier.parse(settings.presetId),
-				settings.seed)
+				settings.seed,
+				settings.overrideBiomeSource
+			)
 
 			r()
 		})
@@ -94,8 +97,8 @@ class MultiNoiseCalculator {
 				const z = iz * step + min_z
 				const surface = this.state.dimension?.getSurface(x * 4, this.state.y, z * 4) ?? Number.POSITIVE_INFINITY
 				const y = this.state.projectDown ? Math.min(surface, this.state.y) : this.state.y
-				const biome = this.state.dimension?.getBiome(x, y, z).toString() ?? "minecraft:plains"
-				const terrain = this.state.dimension?.getTerrain(x, y , z) ?? Number.POSITIVE_INFINITY
+				const biome = this.state.dimension?.getBiome(x, y / 4, z).toString() ?? "minecraft:plains"
+				const terrain = this.state.dimension?.getTerrain(x, y / 4, z) ?? Number.POSITIVE_INFINITY
 				array[ix][iz] = { surface, biome, terrain }
 			}
 		}

@@ -5,7 +5,7 @@ import MultiNoiseCalculator from "../webworker/MultiNoiseCalculator?worker"
 import { useSearchStore } from "../stores/useBiomeSearchStore.js";
 import { useLoadedDimensionStore } from "../stores/useLoadedDimensionStore.js";
 import { useSettingsStore } from "../stores/useSettingsStore.js";
-import { Ref, watch } from "vue";
+import { Ref, toRaw, watch } from "vue";
 import { Identifier } from "mc-datapack-loader";
 import { WorldgenEngine } from "../worldgenEngine/WorldgenEngine.js";
 import { useDatapackStore } from "../stores/useDatapackStore.js";
@@ -89,6 +89,7 @@ export class BiomeLayer extends L.GridLayer {
 		watch(() => this.settingsStore.world_preset, updateSettings)
 		watch(() => this.settingsStore.dimension, updateSettings)
 		watch(() => this.settingsStore.seed, updateSettings)
+	    watch(() => this.settingsStore.overrideBiomeSource, updateSettings)
 
 		this.loadedDimensionStore.$subscribe(async (mutation, state) => {
 		    console.info("update layer")
@@ -144,7 +145,8 @@ export class BiomeLayer extends L.GridLayer {
 					)
 				}
 
-				let biomeColor = biomeColors.get(Identifier.parse(biome))
+				const biome_id = Identifier.parse(biome);
+				let biomeColor = this.settingsStore.overrideBiomeColors?.get(biome_id, true) ?? biomeColors.get(biome_id)
 				tile.ctx.fillStyle = `rgb(${biomeColor.r * hillshade}, ${biomeColor.g * hillshade}, ${biomeColor.b * hillshade})`
 
 				tile.ctx.fillRect(x / this.calcResolution, z / this.calcResolution, 1 / this.calcResolution, 1 / this.calcResolution)
@@ -215,6 +217,7 @@ export class BiomeLayer extends L.GridLayer {
 		message.settings.seed = this.settingsStore.seed
 		message.settings.y = this.y.value
 		message.settings.project_down = this.project_down.value
+		message.settings.overrideBiomeSource = toRaw(this.settingsStore.overrideBiomeSource)
 
 		this.workers.forEach(w => w.postMessage(message))
 	}
