@@ -42,7 +42,23 @@ jobs:
           cache: 'npm'
       - name: Install Node dependencies
         run: npm install
-      - name: Create vanilla datapack zip files
+      - name: Cache vanilla datapacks
+        id: cache-npm
+        uses: actions/cache@v4
+        env:
+          cache-name: cache-vanilla-datapacks
+        with:
+          path: ~/public/vanilla_datapacks
+          key: vanilla_datapacks
+      - name: Cache biome parameters
+        id: cache-npm
+        uses: actions/cache@v4
+        env:
+          cache-name: cache-vanilla-datapacks
+        with:
+          path: ~/public/biome_parameters
+          key: biome_parameters
+      - name: Create vanilla datapacks and biome parameters
         run: npm run createZips
       - name: Collect Dependencies
         run: yarn licenses generate-disclaimer > public/OTHER_LICENSES.txt

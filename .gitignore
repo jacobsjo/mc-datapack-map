@@ -17,6 +17,8 @@ dist-ssr
 *.local
 *.cpuprofile
 
+.venv/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

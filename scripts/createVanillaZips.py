@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 from shutil import copytree
 import os
+from checksumdir import dirhash
 
 TMP_PATH = "/tmp/jacobsjo/createVanillaZips/"
 DATAPACK_PATH = TMP_PATH + "data/minecraft/datapacks/"
@@ -94,45 +95,71 @@ def download_file(url: str, path: str):
         f.write(r.content)
 
 def main(version: str, include_datapack: str = "", suffix: str = "", additional_biome_preset: str = ""):
-    # empty temp folder
-    print("Emptying temp folder")
-    emptyTmp()
+    print(version + ":")
+    if not os.path.isfile("public/vanilla_datapacks/vanilla" + suffix + ".zip"):
+        # empty temp folder
+        print("-> Emptying temp folder")
+        emptyTmp()
 
-    # get client jar
-    print("Getting client data")
-    download_and_extract(f'https://github.com/misode/mcmeta/archive/refs/{version}-assets-json.zip')
-    download_and_extract(f'https://github.com/misode/mcmeta/archive/refs/{version}-data.zip')
+        # get client jar
+        print("-> Getting client data")
+        download_and_extract(f'https://github.com/misode/mcmeta/archive/refs/{version}-assets-json.zip')
+        download_and_extract(f'https://github.com/misode/mcmeta/archive/refs/{version}-data.zip')
 
-    # add datapack base
-    print("Copying base files")
-    copytree("vanilla_datapack_base/", TMP_PATH, dirs_exist_ok=True)
+        # add datapack base
+        print("-> Copying base files")
+        copytree("vanilla_datapack_base/", TMP_PATH, dirs_exist_ok=True)
 
-    # zip back up
-    print("Creating zip files")
-    if include_datapack != "":
-        shutil.make_archive("public/vanilla_datapacks/vanilla" + suffix + "_" + include_datapack, 'zip', DATAPACK_PATH + include_datapack + "/")
-        shutil.rmtree(DATAPACK_PATH + include_datapack + "/")
+        # zip back up
+        print("-> Creating zip files")
+        if include_datapack != "":
+            shutil.make_archive("public/vanilla_datapacks/vanilla" + suffix + "_" + include_datapack, 'zip', DATAPACK_PATH + include_datapack + "/")
+            shutil.rmtree(DATAPACK_PATH + include_datapack + "/")
 
-    shutil.make_archive("public/vanilla_datapacks/vanilla" + suffix, 'zip', TMP_PATH)
+        shutil.make_archive("public/vanilla_datapacks/vanilla" + suffix, 'zip', TMP_PATH)
 
-    # download biome parameters
-    print("Collecting biome parameters")
-    os.makedirs(f'public/biome_parameters/minecraft{suffix}', exist_ok=True)
-    download_file(f'https://raw.githubusercontent.com/Ersatz77/mcdata/refs/{version}/generated/reports/biome_parameters/minecraft/overworld.json', f'public/biome_parameters/minecraft{suffix}/overworld.json')
-    download_file(f'https://raw.githubusercontent.com/Ersatz77/mcdata/refs/{version}/generated/reports/biome_parameters/minecraft/nether.json', f'public/biome_parameters/minecraft{suffix}/nether.json')
+        print("-> Done creating vanilla datapacks")
+    else:
+        print("-> Skipped creating vanilla datapacks (file exists)")
 
-    if additional_biome_preset != "":
-        download_file(f'https://raw.githubusercontent.com/Ersatz77/mcdata/refs/{version}/generated/reports/biome_parameters/minecraft/{additional_biome_preset}.json', f'public/biome_parameters/minecraft{suffix}/{additional_biome_preset}.json')
+    if not os.path.isdir(f'public/biome_parameters/minecraft{suffix}'):
+        # download biome parameters
+        print("-> Collecting biome parameters")
+        os.makedirs(f'public/biome_parameters/minecraft{suffix}', exist_ok=True)
+        download_file(f'https://raw.githubusercontent.com/Ersatz77/mcdata/refs/{version}/generated/reports/biome_parameters/minecraft/overworld.json', f'public/biome_parameters/minecraft{suffix}/overworld.json')
+        download_file(f'https://raw.githubusercontent.com/Ersatz77/mcdata/refs/{version}/generated/reports/biome_parameters/minecraft/nether.json', f'public/biome_parameters/minecraft{suffix}/nether.json')
 
-    print("Done!")
+        if additional_biome_preset != "":
+            download_file(f'https://raw.githubusercontent.com/Ersatz77/mcdata/refs/{version}/generated/reports/biome_parameters/minecraft/{additional_biome_preset}.json', f'public/biome_parameters/minecraft{suffix}/{additional_biome_preset}.json')
+    else:
+        print("-> Skipped collecting biome parameters (dir exists)")
+
+    print("")
+
 
 def emptyTmp():
     tmppath = Path(TMP_PATH)
     if (tmppath.exists() and tmppath.is_dir()):
         shutil.rmtree(tmppath)
 
+def invalidateIfNeeded():
+    base_hash_new = dirhash('vanilla_datapack_base', 'md5')
+    try:
+        with open('public/vanilla_datapacks/base_hash', 'r') as file:
+            base_hash_old = file.read()
+    except FileNotFoundError:
+        base_hash_old = ""
+
+    if (base_hash_old != base_hash_new):
+        shutil.rmtree("public/vanilla_datapacks", ignore_errors=True)
+        os.makedirs('public/vanilla_datapacks')
+        with open('public/vanilla_datapacks/base_hash', 'x') as file:
+            file.write(base_hash_new)
+
+        print("Regnerating all vanilla datapacks because vanilla datapack base changed")
 
 if __name__ == "__main__":
+    invalidateIfNeeded()
     main('tags/1.19.4', "update_1_20", "_1_19", "overworld_update_1_20")
     main('tags/1.20.1', "", "_1_20")
     main('tags/1.20.2', "", "_1_20_2")
@@ -148,4 +175,5 @@ if __name__ == "__main__":
     main('tags/26.1', "", "_26_1")
     main('tags/26.2', "", "_26_2")
     main('tags/26.3', "", "_26_3")
+    main('tags/26.4', "", "_26_4")
 

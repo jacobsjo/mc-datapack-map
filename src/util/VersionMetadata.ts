@@ -212,6 +212,14 @@ export const versionMetadata: { [version: string]: Metadata } = {
 		worldgenEngine: new WorldgenEngine263({
     		vanillaDatapack: "26_3",
         })
+	},
+	"26_4": {
+		vanillaDatapack: "26_4",
+		experimentalDatapacks: [],
+		datapackFormat: new PackFormat(129, 0),
+		canonicalNames: ["26.4", "26.4.1"],
+		worldgenEngine: new WorldgenEngine263({
+    		vanillaDatapack: "26_4",
+        })
 	}
-
 }
