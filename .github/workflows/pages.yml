@@ -43,7 +43,7 @@ jobs:
       - name: Install Node dependencies
         run: npm install
       - name: Cache vanilla datapacks
-        id: cache-npm
+        id: cache-vanilla-datapacks
         uses: actions/cache@v4
         env:
           cache-name: cache-vanilla-datapacks
@@ -51,7 +51,7 @@ jobs:
           path: ~/public/vanilla_datapacks
           key: vanilla_datapacks
       - name: Cache biome parameters
-        id: cache-npm
+        id: cache-biome-parameters
         uses: actions/cache@v4
         env:
           cache-name: cache-vanilla-datapacks
