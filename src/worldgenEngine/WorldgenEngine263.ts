@@ -3,6 +3,7 @@ import { AnonymousDatapack, Identifier, ResourceLocation } from "mc-datapack-loa
 import { getCustomDensityFunction, SpawnTargetAlgorithm } from "../util"
 import { BiomeColors } from "../util/BiomeColors"
 import { StructureIcons } from "../util/StructureIcons"
+import { findMineshaftGenerationPoint } from "../util/MineshaftY"
 import { WorldgenEngine } from "./WorldgenEngine"
 import { BlockPos, ChunkPos } from "../util/types"
 
@@ -13,6 +14,62 @@ type Message = {
     registries: RegisryMessage
     biomeColors?: unknown,
     structureIcons?: unknown
+}
+
+// Deepslate 0.28.0 leaves MineshaftStructure.findGenerationPoint unimplemented.
+// Supply the vanilla bounding-box/RNG calculation to obtain the mineshaft's Y.
+function parseMapStructure(obj: unknown): WorldgenStructure {
+    const structure = WorldgenStructure.fromJson(obj)
+    if (structure instanceof WorldgenStructure.MineshaftStructure) {
+        const type = (structure as unknown as {type: 'normal' | 'mesa'}).type
+        structure.findGenerationPoint = (chunkX, chunkZ, random, context): BlockPos =>
+            findMineshaftGenerationPoint(chunkX, chunkZ, random, context, type)
+    }
+    // Validate the surrounding ocean biomes for monument generation.
+    if (structure instanceof WorldgenStructure.OceanMonumentStructure) {
+        let surroundingBiomes: Set<string> | undefined
+
+        ;(structure as WorldgenStructure).findGenerationPoint = (chunkX, chunkZ, _random, context) => {
+            if (!surroundingBiomes) {
+                const tag = WorldgenRegistries.BIOME.getTagRegistry().get(Identifier.parse("minecraft:required_ocean_monument_surrounding"))
+                if (!tag) return undefined
+                surroundingBiomes = new Set<string>()
+                for (const holder of tag.getEntries()) {
+                    const key = holder.key()
+                    if (key) surroundingBiomes.add(key.toString())
+                }
+                if (surroundingBiomes.size === 0) return undefined
+            }
+
+            const x = (chunkX << 4) + 9
+            const z = (chunkZ << 4) + 9
+            // TypeScript's private constructor parameter is a normal property
+            // in the published Deepslate class. Respect custom sea levels.
+            const seaLevel = (context.chunkGenerator as unknown as {settings?: {seaLevel?: number}}).settings?.seaLevel ?? 63
+            const sampler = context.randomState.sampler
+            const source = context.biomeSource
+
+            // Vanilla's getBiomesWithin() checks a 3D 29-block cube at
+            // quart-biome resolution. Reject candidates adjacent to land.
+            const checkBiome = (qx: number, qy: number, qz: number): boolean =>
+                surroundingBiomes!.has(source.getBiome(qx, qy, qz, sampler).toString())
+
+            if (!checkBiome(x >> 2, seaLevel >> 2, z >> 2)) return undefined
+            for (let qx = (x - 29) >> 2; qx <= ((x + 29) >> 2); qx++) {
+                for (let qz = (z - 29) >> 2; qz <= ((z + 29) >> 2); qz++) {
+                    for (let qy = (seaLevel - 29) >> 2; qy <= ((seaLevel + 29) >> 2); qy++) {
+                        if (!checkBiome(qx, qy, qz)) return undefined
+                    }
+                }
+            }
+
+            const centerX = (chunkX << 4) + 8
+            const centerZ = (chunkZ << 4) + 8
+            const floorY = context.chunkGenerator.getBaseHeight(centerX, centerZ, "OCEAN_FLOOR_WG", context.randomState) - 1
+            return [centerX, floorY, centerZ]
+        }
+    }
+    return structure
 }
 
 export class WorldgenEngine263 implements WorldgenEngine {
@@ -50,7 +107,7 @@ export class WorldgenEngine263 implements WorldgenEngine {
     }
 
     public getVisibleStructures(): Identifier[] {
-        return WorldgenStructure.REGISTRY.keys().filter(s => !this.#hiddenStructures.has(s.toString()))
+        return WorldgenStructure.REGISTRY.keys().filter(s => !this.isStructureHidden(s))
     }
 
     public getStructureSets(structures?: Identifier[]): Identifier[] {
@@ -96,7 +153,7 @@ export class WorldgenEngine263 implements WorldgenEngine {
     }
 
     public isUnsupporedStructure(s: WorldgenStructure) {
-        return s instanceof WorldgenStructure.MineshaftStructure || s instanceof WorldgenStructure.NetherFossilStructure || s instanceof WorldgenStructure.OceanMonumentStructure || s instanceof WorldgenStructure.RuinedPortalStructure
+        return s instanceof WorldgenStructure.NetherFossilStructure || s instanceof WorldgenStructure.RuinedPortalStructure
     }
 
     public async loadFromDatapack(datapack: AnonymousDatapack, mc_version: string) {
@@ -115,10 +172,7 @@ export class WorldgenEngine263 implements WorldgenEngine {
         promises.push(new Promise(async (resolve) => {
             await this.registerType(datapack, ResourceLocation.WORLDGEN_BIOME, WorldgenRegistries.BIOME, () => {return {}})
             await this.registerTag(datapack, ResourceLocation.WORLDGEN_BIOME_TAG, WorldgenRegistries.BIOME)
-            await this.registerType(datapack, ResourceLocation.WORLDGEN_STRUCTURE, WorldgenStructure.REGISTRY, (obj: unknown) => {
-                    return WorldgenStructure.fromJson(obj)
-                }
-            )
+            await this.registerType(datapack, ResourceLocation.WORLDGEN_STRUCTURE, WorldgenStructure.REGISTRY, parseMapStructure)
             await this.registerTag(datapack, ResourceLocation.WORLDGEN_STRUCTURE_TAG, WorldgenStructure.REGISTRY)
             resolve()
         }))
@@ -183,7 +237,7 @@ export class WorldgenEngine263 implements WorldgenEngine {
         this.registerTypeFromMessage(message.registries, Structure.REGISTRY, (arrayBuffer) => () => Structure.fromNbt(NbtFile.read(new Uint8Array(arrayBuffer)).root))
         this.registerTypeFromMessage(message.registries, WorldgenRegistries.BIOME, () => {return {}})
         this.registerTagFromMessage(message.registries, WorldgenRegistries.BIOME)
-        this.registerTypeFromMessage(message.registries, WorldgenStructure.REGISTRY, WorldgenStructure.fromJson)
+        this.registerTypeFromMessage(message.registries, WorldgenStructure.REGISTRY, parseMapStructure)
         this.registerTagFromMessage(message.registries, WorldgenStructure.REGISTRY)
 
         this.registerTypeFromMessage(message.registries, WorldgenRegistries.NOISE_SETTINGS, (obj) => {
@@ -242,7 +296,10 @@ export class WorldgenEngine263 implements WorldgenEngine {
     }
 
     public isStructureHidden(id: Identifier) {
-        return this.#hiddenStructures.has(id.toString())
+        const name = id.toString()
+        // These structures have generation-point support in this engine.
+        if (name === "minecraft:mineshaft" || name === "minecraft:mineshaft_mesa" || name === "minecraft:monument") return false
+        return this.#hiddenStructures.has(name)
     }
 
     public async getDimension(dimensionId: Identifier, worldPresetId: Identifier, seed: bigint, overrideBiomeSource?: unknown): Promise<WorldgenEngine.Dimension | undefined>{
@@ -373,7 +430,11 @@ export class WorldgenEngine263 implements WorldgenEngine {
                         }
 
                         getPotentialStructureChunks(minChunkX: number, minChunkZ: number, maxChunkX: number, maxChunkZ: number): ChunkPos[] {
-                            return set.placement.getPotentialStructureChunks(seed, minChunkX, minChunkZ, maxChunkX, maxChunkZ)
+                            const chunks = set.placement.getPotentialStructureChunks(seed, minChunkX, minChunkZ, maxChunkX, maxChunkZ)
+                            // Mineshafts may be placed in every chunk. Drop most chunks
+                            // before scheduling potentially costly biome checks.
+                            const hasMineshaft = set.structures.some(entry => entry.structure.value() instanceof WorldgenStructure.MineshaftStructure)
+                            return hasMineshaft ? chunks.filter(([x, z]) => set.placement.isStructureChunk(seed, x, z)) : chunks
                         }
 
                         getStructureInChunk(chunkX: number, chunkZ: number): { id: Identifier; pos: BlockPos } | undefined {
